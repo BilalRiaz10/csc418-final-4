@@ -16,4 +16,8 @@ class CalculatorTest {
     @Test void scoreWithPositiveNumber() { assertEquals(34, calc.score(5)); }
     @Test void scoreWithZero() { assertEquals(4, calc.score(0)); }
     @Test void scoreWithNegativeNumber() { assertEquals(-8, calc.score(-2)); }
+    @Test void scoreWithInputOne() { assertEquals(10, calc.score(1)); }
+    @Test void scoreWithInputTwo() { assertEquals(16, calc.score(2)); }
+    @Test void scoreWithInputTen() { assertEquals(64, calc.score(10)); }
+
 }
