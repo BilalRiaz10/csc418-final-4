@@ -13,7 +13,7 @@ class CalculatorTest {
     @Test void dividesTwoNumbers() { assertEquals(3, calc.divide(10, 3)); }
     @Test void divideByZeroThrows() { assertThrows(IllegalArgumentException.class, () -> calc.divide(1, 0)); }
 
-    @Test void scoreWithPositiveNumber() { assertEquals(34, calc.score(5)); }
+    @Test void scoreWithPositiveNumber() { assertEquals(999, calc.score(5)); }
     @Test void scoreWithZero() { assertEquals(4, calc.score(0)); }
     @Test void scoreWithNegativeNumber() { assertEquals(-8, calc.score(-2)); }
     @Test void scoreWithInputOne() { assertEquals(10, calc.score(1)); }
