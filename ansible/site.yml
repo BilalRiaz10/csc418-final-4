@@ -1,0 +1,180 @@
+
+
+---
+- name: Configure ShopCalc monitoring
+  hosts: localhost
+  connection: local
+  become: yes
+
+  vars_files:
+    - vars.yml
+
+  tasks:
+    - name: Create monitoring directories
+      file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - /etc/prometheus
+        - /var/lib/prometheus
+        - /opt/prometheus
+        - /opt/node_exporter
+        - /opt/blackbox_exporter
+        - /etc/blackbox_exporter
+
+    # Install Prometheus
+    - name: Download Prometheus
+      unarchive:
+        src: "https://github.com/prometheus/prometheus/releases/download/v{{ prometheus_version }}/prometheus-{{ prometheus_version }}.linux-amd64.tar.gz"
+        dest: /opt/prometheus
+        remote_src: yes
+        extra_opts:
+          - --strip-components=1
+        creates: /opt/prometheus/prometheus
+
+    - name: Install Prometheus binaries
+      copy:
+        src: "/opt/prometheus/{{ item }}"
+        dest: "/usr/local/bin/{{ item }}"
+        remote_src: yes
+        mode: "0755"
+      loop:
+        - prometheus
+        - promtool
+
+    # Install Node Exporter
+    - name: Download Node Exporter
+      unarchive:
+        src: "https://github.com/prometheus/node_exporter/releases/download/v{{ node_exporter_version }}/node_exporter-{{ node_exporter_version }}.linux-amd64.tar.gz"
+        dest: /opt/node_exporter
+        remote_src: yes
+        extra_opts:
+          - --strip-components=1
+        creates: /opt/node_exporter/node_exporter
+
+    - name: Install Node Exporter binary
+      copy:
+        src: /opt/node_exporter/node_exporter
+        dest: /usr/local/bin/node_exporter
+        remote_src: yes
+        mode: "0755"
+
+    # Install Blackbox Exporter
+    - name: Download Blackbox Exporter
+      unarchive:
+        src: "https://github.com/prometheus/blackbox_exporter/releases/download/v{{ blackbox_exporter_version }}/blackbox_exporter-{{ blackbox_exporter_version }}.linux-amd64.tar.gz"
+        dest: /opt/blackbox_exporter
+        remote_src: yes
+        extra_opts:
+          - --strip-components=1
+        creates: /opt/blackbox_exporter/blackbox_exporter
+
+    - name: Install Blackbox Exporter binary
+      copy:
+        src: /opt/blackbox_exporter/blackbox_exporter
+        dest: /usr/local/bin/blackbox_exporter
+        remote_src: yes
+        mode: "0755"
+
+    # Configure Blackbox Exporter
+    - name: Install Blackbox configuration
+      copy:
+        src: files/blackbox.yml
+        dest: /etc/blackbox_exporter/blackbox.yml
+        mode: "0644"
+
+    # Validate alerts before installing them
+    - name: Validate Prometheus alert rules
+      command: "/usr/local/bin/promtool check rules {{ playbook_dir }}/files/alerts.yml"
+      changed_when: false
+
+    - name: Install Prometheus alert rules
+      copy:
+        src: files/alerts.yml
+        dest: /etc/prometheus/alerts.yml
+        mode: "0644"
+      notify: Restart Prometheus
+
+    # Configure Prometheus using Jinja2
+    - name: Install Prometheus configuration
+      template:
+        src: templates/prometheus.yml.j2
+        dest: /etc/prometheus/prometheus.yml
+        mode: "0644"
+      notify: Restart Prometheus
+
+    # Create Prometheus service
+    - name: Create Prometheus systemd service
+      copy:
+        dest: /etc/systemd/system/prometheus.service
+        mode: "0644"
+        content: |
+          [Unit]
+          Description=Prometheus Monitoring
+          After=network.target
+
+          [Service]
+          Type=simple
+          ExecStart=/usr/local/bin/prometheus --config.file=/etc/prometheus/prometheus.yml --storage.tsdb.path=/var/lib/prometheus
+          Restart=always
+
+          [Install]
+          WantedBy=multi-user.target
+
+    # Create Node Exporter service
+    - name: Create Node Exporter systemd service
+      copy:
+        dest: /etc/systemd/system/node_exporter.service
+        mode: "0644"
+        content: |
+          [Unit]
+          Description=Node Exporter
+          After=network.target
+
+          [Service]
+          Type=simple
+          ExecStart=/usr/local/bin/node_exporter
+          Restart=always
+
+          [Install]
+          WantedBy=multi-user.target
+
+    # Create Blackbox Exporter service
+    - name: Create Blackbox Exporter systemd service
+      copy:
+        dest: /etc/systemd/system/blackbox_exporter.service
+        mode: "0644"
+        content: |
+          [Unit]
+          Description=Blackbox Exporter
+          After=network.target
+
+          [Service]
+          Type=simple
+          ExecStart=/usr/local/bin/blackbox_exporter --config.file=/etc/blackbox_exporter/blackbox.yml
+          Restart=always
+
+          [Install]
+          WantedBy=multi-user.target
+
+    - name: Reload systemd
+      systemd:
+        daemon_reload: yes
+
+    # Start and enable monitoring services
+    - name: Start and enable monitoring services
+      systemd:
+        name: "{{ item }}"
+        enabled: yes
+        state: started
+      loop:
+        - prometheus
+        - node_exporter
+        - blackbox_exporter
+
+  handlers:
+    - name: Restart Prometheus
+      systemd:
+        name: prometheus
+        state: restarted

@@ -1,0 +1,10 @@
+prometheus_scrape_interval: "15s"
+
+node_exporter_targets:
+  - "localhost:9100"
+
+high_cpu_threshold: 60
+
+prometheus_version: "2.55.1"
+node_exporter_version: "1.8.2"
+blackbox_exporter_version: "0.25.0"
